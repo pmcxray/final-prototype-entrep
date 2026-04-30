@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>UniTrack · Final Prototype | QR Attendance + Dual Auth + Offline Sync</title>
+  <!-- Google Fonts + QR Scanner Library -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #F8FAFE;
+      --surface: #FFFFFF;
+      --surface2: #F1F5F9;
+      --border: #E2E8F0;
+      --border2: #CBD5E1;
+      --primary: #0F3B5C;
+      --primary-dark: #0A2A42;
+      --primary-light: #EFF6FF;
+      --accent: #D97706;
+      --accent-light: #FEF3C7;
+      --success: #10B981;
+      --success-light: #D1FAE5;
+      --danger: #EF4444;
+      --danger-light: #FEE2E2;
+      --warning: #F59E0B;
+      --warning-light: #FEF3C7;
+      --text: #1E293B;
+      --text-muted: #64748B;
+      --text-hint: #94A3B8;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
+      --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03);
+      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Pages */
+    .page { display: none; min-height: 100vh; flex-direction: column; }
+    .page.active { display: flex; }
+
+    /* Buttons & inputs */
+    button { cursor: pointer; font-family: var(--font-sans); }
+    input, select { font-family: var(--font-sans); }
+
+    /* ========== LOGIN PAGE ========== */
+    #page-login {
+      background: linear-gradient(135deg, #0F3B5C 0%, #1E5A7D 100%);
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .login-card {
+      background: white;
+      max-width: 480px;
+      width: 100%;
+      border-radius: 28px;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35);
+      overflow: hidden;
+    }
+    .login-header {
+      background: var(--primary);
+      padding: 2rem 2rem 1.5rem;
+      text-align: center;
+      color: white;
+    }
+    .login-header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 0.25rem; }
+    .login-header p { font-size: 0.85rem; opacity: 0.8; }
+    .login-body { padding: 2rem; }
+    .role-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 1.5rem;
+      background: var(--surface2);
+      padding: 6px;
+      border-radius: 60px;
+    }
+    .role-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .role-btn.active {
+      background: white;
+      color: var(--primary);
+      box-shadow: var(--shadow-md);
+    }
+    .input-group { margin-bottom: 1rem; }
+    .input-group label { display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 0.3rem; }
+    .input-group input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.95rem;
+      background: white;
+      transition: 0.15s;
+    }
+    .input-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,59,92,0.1); }
+    .dual-badge {
+      background: var(--primary-light);
+      border-left: 4px solid var(--accent);
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1.25rem;
+      font-size: 0.8rem;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .offline-note {
+      background: var(--accent-light);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 1.25rem;
+      color: var(--accent);
+    }
+    .offline-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{ opacity: 1; } 50%{ opacity: 0.3; } }
+    .login-btn {
+      width: 100%;
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 40px;
+      font-weight: 700;
+      font-size: 1rem;
+      margin-top: 0.5rem;
+      transition: 0.2s;
+    }
+    .login-btn:hover { background: var(--primary-dark); transform: scale(0.98); }
+    .err-msg { background: var(--danger-light); color: var(--danger); padding: 10px; border-radius: var(--radius-sm); font-size: 0.8rem; margin-bottom: 1rem; display: none; }
+
+    /* ========== TOPBAR ========== */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(4px);
+      background: rgba(255,255,255,0.96);
+    }
+    .logo { font-weight: 800; font-size: 1.25rem; color: var(--primary); letter-spacing: -0.3px; }
+    .nav { display: flex; gap: 6px; flex: 1; }
+    .nav-btn {
+      padding: 6px 14px;
+      border-radius: 40px;
+      background: transparent;
+      border: none;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: 0.2s;
+    }
+    .nav-btn.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+    .nav-btn:hover:not(.active) { background: var(--surface2); }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .sync-status {
+      background: var(--accent-light);
+      padding: 4px 12px;
+      border-radius: 40px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .avatar {
+      width: 36px;
+      height: 36px;
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .logout-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 40px;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    /* Dashboard body */
+    .dash-body { flex: 1; padding: 1.5rem; overflow-y: auto; display: none; }
+    .dash-body.active-page { display: block; }
+    .page-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.2rem; }
+    .page-sub { color: var(--text-muted); margin-bottom: 1.5rem; font-size: 0.85rem; }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 0.7rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted); }
+    .stat-number { font-size: 1.8rem; font-weight: 800; line-height: 1.2; margin: 0.25rem 0; }
+    .stat-trend { font-size: 0.7rem; font-weight: 500; }
+
+    /* two column */
+    .two-col { display: grid; grid-template-columns: 1fr 340px; gap: 1rem; margin-bottom: 1rem; }
+    @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: 1fr 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+    .card-body { padding: 1rem; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.8rem; }
+    th { color: var(--text-muted); font-weight: 600; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface2);
+      padding: 2px 8px;
+      border-radius: 40px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .badge-success { background: var(--success-light); color: #0B5E42; }
+    .badge-warning { background: var(--warning-light); color: #B45309; }
+    .badge-danger { background: var(--danger-light); color: #B91C1C; }
+    .badge-info { background: var(--primary-light); color: var(--primary); }
+
+    /* roster grid */
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .student-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: 0.1s;
+    }
+    .student-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 40px;
+      background: var(--primary-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .dual-status {
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    /* QR SCAN PAGE */
+    #page-scan {
+      background: linear-gradient(145deg, #0F3B5C 0%, #1E5A7D 100%);
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .scan-panel {
+      background: white;
+      max-width: 500px;
+      width: 100%;
+      border-radius: 32px;
+      padding: 1.5rem;
+      box-shadow: 0 20px 35px rgba(0,0,0,0.3);
+    }
+    .qr-reader-container {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #000;
+      border-radius: 20px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+    #qr-reader { width: 100%; height: 100%; }
+    .scan-mode-tabs {
+      display: flex;
+      gap: 8px;
+      margin: 1rem 0;
+    }
+    .mode-tab {
+      flex: 1;
+      padding: 8px;
+      border-radius: 40px;
+      border: 1px solid var(--border);
+      background: white;
+      font-weight: 600;
+    }
+    .mode-tab.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    .manual-input {
+      display: flex;
+      gap: 8px;
+      margin: 1rem 0;
+    }
+    .manual-input input {
+      flex: 1;
+      padding: 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 40px;
+    }
+    .scan-result {
+      background: var(--success-light);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-top: 1rem;
+      display: none;
+    }
+    .scan-result.show { display: block; }
+
+    @media (max-width: 500px) { .topbar { padding: 0 1rem; gap: 0.75rem; } .nav-btn { padding: 4px 10px; } }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="page-login" class="page active">
+  <div class="login-card">
+    <div class="login-header">
+      <h1>UniTrack</h1>
+      <p>QR Attendance · Dual Auth · Offline First</p>
+    </div>
+    <div class="login-body">
+      <div class="dual-badge">
+        <span>🔐</span>
+        <div><strong>Dual authentication active</strong><br>Gate + Classroom scans required for full attendance.</div>
+      </div>
+      <div class="role-group">
+        <button class="role-btn active" onclick="selectRole('admin')">🏫 Admin</button>
+        <button class="role-btn" onclick="selectRole('teacher')">📚 Teacher</button>
+        <button class="role-btn" onclick="selectRole('guardian')">👪 Guardian</button>
+      </div>
+      <div class="input-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="admin@unitrack.edu" value="demo@school.com">
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••" value="123">
+      </div>
+      <div class="offline-note">
+        <div class="offline-dot"></div> Offline-ready · Syncs automatically when online
+      </div>
+      <div id="login-error" class="err-msg"></div>
+      <button class="login-btn" onclick="handleLogin()">→ Access Dashboard</button>
+      <div style="text-align: center; margin-top: 1rem; font-size: 0.7rem; color: var(--text-muted);">
+        <a href="#" onclick="window.openQrScan(); return false;">📷 QR Kiosk Mode</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN DASHBOARD -->
+<div id="page-dashboard" class="page">
+  <div class="topbar">
+    <div class="logo">UniTrack</div>
+    <div class="nav" id="dynamic-nav"></div>
+    <div class="topbar-right">
+      <div class="sync-status" id="sync-indicator"><span class="offline-dot"></span> <span id="queue-count">0</span> pending</div>
+      <div class="avatar" id="user-avatar">AD</div>
+      <button class="logout-btn" onclick="logout()">Exit</button>
+    </div>
+  </div>
+
+  <!-- ADMIN OVERVIEW -->
+  <div id="tab-overview" class="dash-body">
+    <div class="page-title">Campus Dashboard</div>
+    <div class="page-sub">Real‑time dual‑auth attendance · Offline queue auto‑sync</div>
+    <div class="stats-grid" id="stats-container"></div>
+    <div class="two-col">
+      <div class="card"><div class="card-header">📋 Live Scan Log</div><div class="card-body" style="padding:0"><table id="scan-log-table" width="100%"><thead><tr><th>Student</th><th>ID</th><th>Point</th><th>Time</th></tr></thead><tbody></tbody></table></div></div>
+      <div class="card"><div class="card-header">🔔 Recent Alerts</div><div class="card-body" id="alert-feed" style="max-height:300px; overflow:auto"></div></div>
+    </div>
+    <div class="card"><div class="card-header">📊 Dual‑auth compliance</div><div class="card-body" id="compliance-summary"></div></div>
+  </div>
+
+  <!-- CLASSROOM (teacher view) -->
+  <div id="tab-classroom" class="dash-body">
+    <div class="page-title">Grade 10 – Section Rizal</div>
+    <div class="page-sub">Room 204 · Mrs. Santos · Dual‑auth required: Gate ✓ + Classroom ✓ = full present</div>
+    <div id="roster-filters" style="display: flex; gap: 8px; margin-bottom: 1rem;"></div>
+    <div class="roster-grid" id="roster-container"></div>
+  </div>
+
+  <!-- GUARDIAN VIEW -->
+  <div id="tab-guardian-home" class="dash-body">
+    <div class="page-title">My Child's Activity</div>
+    <div class="page-sub">Juan Paulo Reyes (STU-2024-0482) · Live timeline</div>
+    <div class="card" style="margin-bottom:1rem"><div class="card-header">📍 Check‑in timeline</div><div class="card-body" id="guardian-timeline"></div></div>
+    <div class="card"><div class="card-header">📨 Notifications</div><div class="card-body" id="guardian-notifs"></div></div>
+  </div>
+</div>
+
+<!-- QR SCAN PAGE (kiosk) -->
+<div id="page-scan" class="page">
+  <div class="scan-panel">
+    <h3 style="font-weight:700">QR Check‑in</h3>
+    <p class="page-sub">Gate or Classroom · Dual authentication</p>
+    <div class="scan-mode-tabs">
+      <button class="mode-tab active" data-mode="gate" onclick="setScanMode('gate')">🚪 Gate Entry</button>
+      <button class="mode-tab" data-mode="classroom" onclick="setScanMode('classroom')">📖 Classroom Auth</button>
+    </div>
+    <div class="qr-reader-container" id="qr-container">
+      <div id="qr-reader"></div>
+    </div>
+    <div class="manual-input">
+      <input type="text" id="manual-student-id" placeholder="STU-2024-XXXX" autocomplete="off">
+      <button class="login-btn" style="padding: 8px 16px; width:auto;" onclick="manualCheckIn()">Check</button>
+    </div>
+    <div id="scan-result-card" class="scan-result">
+      <div><strong id="result-name"></strong> · <span id="result-id"></span></div>
+      <div id="result-point"></div>
+      <div id="result-sms" style="margin-top:6px; font-size:0.75rem;">✅ SMS notification queued</div>
+    </div>
+    <button class="logout-btn" style="width:100%; margin-top:1rem;" onclick="goToDashboardFromScan()">← Back to Dashboard</button>
+  </div>
+</div>
+
+<script>
+  // ---------- MOCK DATABASE (persisted in localStorage) ----------
+  let students = [
+    { id: "STU-2024-0101", name: "Ana Dela Cruz", grade: "Gr10-Rizal", guardianEmail: "parent1@example.com" },
+    { id: "STU-2024-0102", name: "Ben Flores", grade: "Gr10-Rizal" },
+    { id: "STU-2024-0104", name: "Diego Santos", grade: "Gr10-Rizal" },
+    { id: "STU-2024-0106", name: "Francis Tan", grade: "Gr10-Rizal" },
+    { id: "STU-2024-0482", name: "Juan Paulo Reyes", grade: "Gr10-Rizal", guardianEmail: "guardian@example.com" },
+    { id: "STU-2024-0107", name: "Grace Lim", grade: "Gr10-Rizal" },
+    { id: "STU-2024-0113", name: "Olivia Garcia", grade: "Gr10-Rizal" },
+    { id: "STU-2024-0301", name: "Maria Santos", grade: "Gr10-Rizal" }
+  ];
+
+  // attendance records: { studentId, point, timestamp, synced }
+  let scans = [];   // each scan is { studentId, point (gate/classroom), timestamp, synced: false }
+  let offlineQueue = []; // same structure but for unsynced (we'll treat scans as unsynced initially)
+  let currentRole = "admin";
+  let currentScanMode = "gate";
+  let html5QrCode = null;
+
+  // Helper: load from localStorage
+  function loadData() {
+    const storedScans = localStorage.getItem("unitrack_scans");
+    if (storedScans) scans = JSON.parse(storedScans);
+    else scans = [];
+    const storedQueue = localStorage.getItem("unitrack_queue");
+    if (storedQueue) offlineQueue = JSON.parse(storedQueue);
+    else offlineQueue = [];
+    // merge old scans that are unsynced into queue (simplicity)
+    const unsynced = scans.filter(s => !s.synced);
+    offlineQueue.push(...unsynced);
+    scans = scans.filter(s => s.synced);
+    updateQueueUI();
+    saveToLocal();
+  }
+  function saveToLocal() {
+    localStorage.setItem("unitrack_scans", JSON.stringify(scans));
+    localStorage.setItem("unitrack_queue", JSON.stringify(offlineQueue));
+  }
+
+  function addScan(studentId, point) {
+    const now = new Date().toISOString();
+    const newScan = { studentId, point, timestamp: now, synced: false };
+    offlineQueue.push(newScan);
+    updateQueueUI();
+    saveToLocal();
+    // also show alert & simulate SMS
+    const student = students.find(s => s.id === studentId);
+    if (student) {
+      addAlert(`${student.name} scanned at ${point === 'gate' ? 'Gate' : 'Classroom'} – offline queued.`);
+      if (student.guardianEmail) simulateSMS(student.name, point);
+    }
+    refreshDashboardData();
+  }
+
+  function syncNow() {
+    if (offlineQueue.length === 0) return;
+    const toSync = [...offlineQueue];
+    for (let item of toSync) {
+      scans.push({ ...item, synced: true });
+    }
+    offlineQueue = [];
+    saveToLocal();
+    updateQueueUI();
+    addAlert(`✅ Synced ${toSync.length} offline records to server.`);
+    refreshDashboardData();
+  }
+
+  function updateQueueUI() {
+    const qSpan = document.getElementById("queue-count");
+    if (qSpan) qSpan.innerText = offlineQueue.length;
+    const syncDiv = document.getElementById("sync-indicator");
+    if (syncDiv && offlineQueue.length > 0) syncDiv.style.background = "#FEF3C7";
+    else if (syncDiv) syncDiv.style.background = "";
+  }
+
+  function addAlert(msg) {
+    const alertsDiv = document.getElementById("alert-feed");
+    if (alertsDiv) {
+      const el = document.createElement("div");
+      el.style.padding = "8px 0"; el.style.borderBottom = "1px solid var(--border)";
+      el.innerHTML = `<small>🕒 ${new Date().toLocaleTimeString()}</small><br/>${msg}`;
+      alertsDiv.prepend(el);
+      if (alertsDiv.children.length > 6) alertsDiv.removeChild(alertsDiv.lastChild);
+    }
+  }
+
+  function simulateSMS(studentName, point) {
+    console.log(`[SMS simulator] to guardian: ${studentName} checked in at ${point} point.`);
+    addAlert(`📱 SMS queued for guardian of ${studentName} (${point} scan).`);
+  }
+
+  // Determine dual-auth status per student
+  function getStudentStatus(studentId) {
+    const allScans = [...scans, ...offlineQueue];
+    const gateScan = allScans.find(s => s.studentId === studentId && s.point === "gate");
+    const classScan = allScans.find(s => s.studentId === studentId && s.point === "classroom");
+    if (gateScan && classScan) return "full";
+    if (gateScan) return "gate-only";
+    if (classScan) return "class-only";
+    return "none";
+  }
+
+  // UI rendering helpers
+  function refreshDashboardData() {
+    if (currentRole === "admin") renderAdminStats();
+    if (currentRole === "teacher") renderRoster();
+    if (currentRole === "guardian") renderGuardian();
+    renderScanLog();
+  }
+
+  function renderAdminStats() {
+    const all = [...scans, ...offlineQueue];
+    const uniqueStudents = new Set(all.map(s => s.studentId));
+    const presentCount = uniqueStudents.size;
+    const gateOnly = all.filter(s => s.point === "gate").length;
+    const classOnly = all.filter(s => s.point === "classroom").length;
+    const fullAuth = students.filter(s => getStudentStatus(s.id) === "full").length;
+    document.getElementById("stats-container").innerHTML = `
+      <div class="stat-card"><div class="stat-label">Active scans (24h)</div><div class="stat-number">${all.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Students with gate scan</div><div class="stat-number">${gateOnly}</div></div>
+      <div class="stat-card"><div class="stat-label">Classroom scans</div><div class="stat-number">${classOnly}</div></div>
+      <div class="stat-card"><div class="stat-label">Full dual-auth</div><div class="stat-number">${fullAuth}</div></div>
+    `;
+    const complianceDiv = document.getElementById("compliance-summary");
+    complianceDiv.innerHTML = `<div class="roster-grid">` + students.map(s => {
+      const status = getStudentStatus(s.id);
+      let badge = '';
+      if (status === 'full') badge = '<span class="badge badge-success">✓ Full</span>';
+      else if (status === 'gate-only') badge = '<span class="badge badge-warning">⚠️ Gate only</span>';
+      else if (status === 'class-only') badge = '<span class="badge badge-info">📖 Class only</span>';
+      else badge = '<span class="badge badge-danger">❌ No scan</span>';
+      return `<div class="student-card"><div class="student-avatar">${s.name[0]}</div><div><div>${s.name}</div><div style="font-size:0.7rem">${s.id}</div>${badge}</div></div>`;
+    }).join('') + `</div>`;
+  }
+
+  function renderScanLog() {
+    const allScans = [...scans, ...offlineQueue].sort((a,b)=>new Date(b.timestamp) - new Date(a.timestamp)).slice(0,10);
+    const tbody = document.querySelector("#scan-log-table tbody");
+    tbody.innerHTML = allScans.map(scan => {
+      const student = students.find(s=>s.id===scan.studentId) || {name:"Unknown",id:scan.studentId};
+      return `<tr><td>${student.name}</td><td>${student.id}</td><td>${scan.point === 'gate' ? '🚪 Gate' : '📖 Classroom'}</td><td>${new Date(scan.timestamp).toLocaleTimeString()}</td></tr>`;
+    }).join('');
+  }
+
+  function renderRoster(filter = "all") {
+    const rosterDiv = document.getElementById("roster-container");
+    const filtersDiv = document.getElementById("roster-filters");
+    if (!rosterDiv) return;
+    filtersDiv.innerHTML = ['all','full','gate-only','class-only','none'].map(f => `<button class="nav-btn ${filter===f?'active':''}" onclick="renderRoster('${f}')">${f.replace('-',' ').toUpperCase()}</button>`).join('');
+    let filtered = students.map(s => ({ ...s, status: getStudentStatus(s.id) }));
+    if (filter !== 'all') filtered = filtered.filter(s => s.status === filter);
+    rosterDiv.innerHTML = filtered.map(s => {
+      let statusLabel = '';
+      if (s.status === 'full') statusLabel = '<span class="badge badge-success">Full attendance</span>';
+      else if (s.status === 'gate-only') statusLabel = '<span class="badge badge-warning">Gate only</span>';
+      else if (s.status === 'class-only') statusLabel = '<span class="badge badge-info">Class only</span>';
+      else statusLabel = '<span class="badge badge-danger">Missing</span>';
+      return `<div class="student-card"><div class="student-avatar">${s.name[0]}</div><div><div>${s.name}</div><div style="font-size:0.7rem">${s.id}</div>${statusLabel}</div></div>`;
+    }).join('');
+  }
+
+  function renderGuardian() {
+    const childId = "STU-2024-0482";
+    const childScans = [...scans, ...offlineQueue].filter(s => s.studentId === childId).sort((a,b)=>new Date(a.timestamp)-new Date(b.timestamp));
+    const timelineDiv = document.getElementById("guardian-timeline");
+    timelineDiv.innerHTML = childScans.map(scan => `<div style="padding:8px 0; border-bottom:1px solid var(--border)"><strong>${scan.point === 'gate' ? '🚪 Gate entry' : '📖 Classroom check'}</strong><br/><small>${new Date(scan.timestamp).toLocaleString()}</small></div>`).join('');
+    if (childScans.length === 0) timelineDiv.innerHTML = "<div>No check‑ins yet.</div>";
+    const notifDiv = document.getElementById("guardian-notifs");
+    notifDiv.innerHTML = childScans.slice(-3).reverse().map(scan => `<div class="badge" style="margin-bottom:6px">🔄 ${scan.point} scan at ${new Date(scan.timestamp).toLocaleTimeString()}</div>`).join('');
+  }
+
+  // scan functions
+  function setScanMode(mode) {
+    currentScanMode = mode;
+    document.querySelectorAll('.mode-tab').forEach(btn => btn.classList.remove('active'));
+    document.querySelector(`.mode-tab[data-mode="${mode}"]`).classList.add('active');
+  }
+
+  function processCheckIn(studentId) {
+    if (!students.find(s => s.id === studentId)) {
+      addAlert(`❌ Student ${studentId} not found.`);
+      return false;
+    }
+    addScan(studentId, currentScanMode);
+    document.getElementById("result-name").innerText = students.find(s=>s.id===studentId).name;
+    document.getElementById("result-id").innerText = studentId;
+    document.getElementById("result-point").innerHTML = `✅ Check‑in at ${currentScanMode === 'gate' ? 'Gate' : 'Classroom'} recorded (offline)`;
+    document.getElementById("scan-result-card").classList.add("show");
+    setTimeout(() => document.getElementById("scan-result-card").classList.remove("show"), 3000);
+    return true;
+  }
+
+  function manualCheckIn() {
+    const id = document.getElementById("manual-student-id").value.trim();
+    if (id) processCheckIn(id);
+  }
+
+  // QR scanner init
+  function startQrScanner() {
+    if (html5QrCode) html5QrCode.stop().catch(e=>console.log);
+    const qrRegion = document.getElementById("qr-reader");
+    if (!qrRegion) return;
+    html5QrCode = new Html5Qrcode("qr-reader");
+    const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+    html5QrCode.start({ facingMode: "environment" }, config, (decodedText) => {
+      processCheckIn(decodedText.trim());
+    }, (err) => { console.warn("QR scan error", err); });
+  }
+
+  function stopScanner() { if(html5QrCode) html5QrCode.stop().catch(e=>console.log); }
+
+  // navigation & login
+  let currentUserRole = "admin";
+  function selectRole(role) { currentUserRole = role; document.querySelectorAll('.role-btn').forEach(btn=>btn.classList.remove('active')); event.target.classList.add('active'); }
+  function handleLogin() { currentRole = currentUserRole; setupDashboard(); document.getElementById("page-login").classList.remove("active"); document.getElementById("page-dashboard").classList.add("active"); refreshDashboardData(); }
+  function logout() { stopScanner(); document.getElementById("page-dashboard").classList.remove("active"); document.getElementById("page-login").classList.add("active"); }
+  function setupDashboard() {
+    const navDiv = document.getElementById("dynamic-nav");
+    const avatar = document.getElementById("user-avatar");
+    if (currentRole === "admin") {
+      avatar.innerText = "AD";
+      navDiv.innerHTML = `<button class="nav-btn active" onclick="switchMainTab('overview')">📊 Overview</button><button class="nav-btn" onclick="switchMainTab('classroom')">📋 Classroom</button><button class="nav-btn" onclick="openQrScan()">📷 QR Scan</button><button class="nav-btn" onclick="syncNow()">🔄 Sync now</button>`;
+      switchMainTab('overview');
+    } else if (currentRole === "teacher") {
+      avatar.innerText = "TC";
+      navDiv.innerHTML = `<button class="nav-btn active" onclick="switchMainTab('classroom')">📋 My Class</button><button class="nav-btn" onclick="openQrScan()">📷 QR Scan</button><button class="nav-btn" onclick="syncNow()">🔄 Sync</button>`;
+      switchMainTab('classroom');
+    } else {
+      avatar.innerText = "GD";
+      navDiv.innerHTML = `<button class="nav-btn active" onclick="switchMainTab('guardian-home')">👪 My Child</button><button class="nav-btn" onclick="syncNow()">🔄 Sync</button>`;
+      switchMainTab('guardian-home');
+    }
+  }
+  function switchMainTab(tabId) {
+    document.querySelectorAll('.dash-body').forEach(el => el.classList.remove('active-page'));
+    document.getElementById(`tab-${tabId}`).classList.add('active-page');
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+    if (tabId === 'overview') refreshDashboardData();
+    if (tabId === 'classroom') renderRoster();
+    if (tabId === 'guardian-home') renderGuardian();
+  }
+  function openQrScan() {
+    stopScanner();
+    document.getElementById("page-dashboard").classList.remove("active");
+    document.getElementById("page-scan").classList.add("active");
+    setTimeout(() => startQrScanner(), 200);
+  }
+  function goToDashboardFromScan() { stopScanner(); document.getElementById("page-scan").classList.remove("active"); document.getElementById("page-dashboard").classList.add("active"); refreshDashboardData(); }
+  window.openQrScan = openQrScan;
+  window.setScanMode = setScanMode;
+  window.manualCheckIn = manualCheckIn;
+  window.processCheckIn = processCheckIn;
+  window.renderRoster = renderRoster;
+  window.syncNow = syncNow;
+  window.goToDashboardFromScan = goToDashboardFromScan;
+  window.selectRole = selectRole;
+  window.handleLogin = handleLogin;
+  window.logout = logout;
+  window.switchMainTab = switchMainTab;
+
+  loadData();
+  setInterval(() => { updateQueueUI(); }, 1000);
+</script>
+</body>
+</html>
